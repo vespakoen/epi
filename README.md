@@ -2,6 +2,15 @@
 
 This PHP 8.3+ rewrite of [Epi](https://github.com/vespakoen/epi) provides CRUD for one Eloquent model per controller. It keeps dotted equality filters. It infers SQL joins from allowlisted Eloquent paths. It is a new API and requires migration.
 
+## Install from GitHub
+
+For the development branch after merge, run these commands from your Laravel 13 application. Pin a commit or tagged version for production.
+
+```sh
+composer config repositories.epi vcs https://github.com/vespakoen/epi.git
+composer require vespakoen/epi:dev-master
+```
+
 ## Install locally
 
 Extract the package to packages/epi in a Laravel 13 app. From the app root run
@@ -133,4 +142,6 @@ The index checks viewAny once. Override query(Request $request): Builder to rest
 
 ## Test
 
-From the package directory run composer install and composer test with PDO SQLite enabled. The integration suite boots Laravel with an in-memory database and test authorization callbacks. It does not use your app database.
+Run `composer install` and `composer test` with PDO SQLite enabled. The default suite boots Laravel with an in-memory database and test authorization callbacks.
+
+To test a server database, use a fresh, empty test database for each run. The suite creates tables and writes fixtures. Set `DB_HOST`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` for that database, then run `EPI_TEST_DRIVER=mysql composer test` or `EPI_TEST_DRIVER=pgsql composer test`. Install the corresponding PDO driver. Decimal aggregates may serialize as strings depending on the driver.

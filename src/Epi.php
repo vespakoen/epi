@@ -286,7 +286,10 @@ final class Epi
         if ($sets) {
             $query->afterQuery(static function ($models) use ($sets, $table) {
                 foreach ($models as $model) {
-                    self::restrict($model, $sets, $table);
+                    // pluck() also fires afterQuery, with scalar values.
+                    if ($model instanceof Model) {
+                        self::restrict($model, $sets, $table);
+                    }
                 }
                 return $models;
             });

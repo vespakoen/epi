@@ -109,7 +109,17 @@ $app = Application::configure(basePath: $base)
 $kernel = $app->make(Kernel::class);
 $app->instance('request', Request::create('/'));
 $kernel->bootstrap();
-config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:',
+// Laravel's console exception renderer can otherwise turn a failed check into exit 0.
+set_exception_handler(static function (Throwable $failure): never {
+    file_put_contents('php://stderr', (string) $failure.PHP_EOL);
+    exit(1);
+});
+
+$driver = getenv('EPI_TEST_DRIVER') ?: 'sqlite';
+if (!in_array($driver, ['sqlite', 'mysql', 'pgsql'], true)) {
+    throw new InvalidArgumentException('Unsupported test driver.');
+}
+config(['database.default' => $driver, 'database.connections.sqlite.database' => ':memory:',
     'app.debug' => true, 'auth.defaults.guard' => 'web', 'session.driver' => 'array']);
 Schema::create('pages', function ($table) {
     $table->id();
@@ -209,7 +219,7 @@ check(count(callApi('GET', '?filter[translations.locale]=fr&include=translations
 $fields = callApi('GET', '?include=translations&fields[pages]=title&fields[translations]=slug', 200)['data'][0];
 check(array_keys($fields) === ['title', 'translations'] && array_keys($fields['translations'][0]) === ['slug']);
 $stats = callApi('GET', '?count=translations&sum=translations.id&avg=translations.id&exists=translations&sort=-translations_count', 200)['data'][0];
-check($stats['translations_count'] === 2 && $stats['translations_sum_id'] === 3 && $stats['translations_avg_id'] == 1.5 && $stats['translations_exists']);
+check($stats['translations_count'] === 2 && $stats['translations_sum_id'] == 3 && $stats['translations_avg_id'] == 1.5 && $stats['translations_exists']);
 check(callApi('GET', '?sort=-translations.slug&per_page=1', 200)['total'] === 2);
 check(callApi('GET', '?sort=-translations.slug&per_page=1&page=2', 200)['data'][0]['title'] === 'Beta');
 check(callApi('GET', '?sort=translations.slug', 200)['data'][0]['title'] === 'Alpha');
@@ -255,12 +265,20 @@ check(callApi('GET', '?filter[title][null]=false', 200)['total'] === 2);
 check(callApi('GET', '?filter[id][in]=2,3', 200)['total'] === 1);
 check(callApi('GET', '?filter[translations.locale]=fr&include=translations,translations.page&match=translations', 200)['data'][0]['translations'][0]['locale'] === 'fr');
 callApi('GET', '/1?include=private', 422);
+$projection = Vespakoen\Epi\Epi::for(Page::class, Request::create('/?fields[pages]=title'))
+    ->allowedFields(['title'])->builder();
+check($projection->pluck('title')->all() === ['Alpha', 'Beta']);
 $allow = false;
 callApi('GET', '', 403);
+callApi('GET', '/1?include=translations', 403);
+callApi('PATCH', '/1', 403, ['title' => 'Denied']);
+callApi('POST', '', 403, ['title' => 'Denied']);
 callApi('DELETE', '/1', 403);
 $allow = true;
+check(Page::count() === 2 && Page::findOrFail(1)->title === 'Alpha');
+callApi('PATCH', '/1', 422, ['title' => '']);
 callApi('PATCH', '/1', 200, ['title' => 'Updated']);
 check(callApi('GET', '/1', 200)['data']['title'] === 'Updated');
 callApi('DELETE', '/1', 204);
 callApi('GET', '/1', 404);
-echo 'Passed on Laravel '.$app->version().PHP_EOL;
+echo 'Passed on Laravel '.$app->version().' with '.$driver.PHP_EOL;
