@@ -1,6 +1,6 @@
 # Epi for Laravel 13
 
-This PHP 8.3+ rewrite of [Epi](https://github.com/vespakoen/epi) provides CRUD for one Eloquent model per controller. It keeps dotted equality filters. It replaces the Laravel 4 provider, manipulators and client-selected joins with controller configuration and Eloquent relationship queries. It is a new API and requires migration.
+This PHP 8.3+ rewrite of [Epi](https://github.com/vespakoen/epi) provides CRUD for one Eloquent model per controller. It keeps dotted equality filters. It infers SQL joins from allowlisted Eloquent paths. It is a new API and requires migration.
 
 ## Install locally
 
@@ -26,8 +26,9 @@ use Vespakoen\Epi\EpiController;
 final class PageController extends EpiController
 {
     protected string $model = Page::class;
-    protected array $filters = ['title', 'translations.slug', 'translations.locale'];
-    protected array $sorts = ['title', 'created_at'];
+    protected array $filters = ['id', 'title', 'translations.slug', 'translations.locale'];
+    protected array $sorts = ['title', 'created_at', 'translations.slug', 'translations_count'];
+    protected array $counts = ['translations'];
     protected array $includes = ['translations'];
 
     protected function rules(Request $request, ?Model $record): array
@@ -57,10 +58,74 @@ Define a PagePolicy with viewAny, view, create, update and delete. Missing grant
     PATCH /api/pages/1                  {"title":"Welcome"}
     DELETE /api/pages/1
 
-- Filters use AND. Conditions on the same path must match one related row. Includes load all visible related rows, independent of filters.
-- Sorting uses local columns only. Prefix with - for descending. The primary key breaks ties. Pages default to 25 rows and allow 1–100. Invalid fields within filter, include or sort return 422. Unrelated query parameters are ignored.
-- Lists use Laravel's paginator JSON. Single records use a data envelope. Creation returns 201 and deletion returns 204. Single-record URLs use getRouteKeyName().
-- Writes use validated body fields and Eloquent mass assignment. Limit nested array keys in your rules. Return an empty rules array to disable a write action.
+## Automatic joins
+
+    GET /api/pages?filter[translations.locale]=en&sort=translations.slug&include=translations
+
+Epi reads the relationship methods on your models. The example uses one inner join to a grouped translations subquery. Each page must have an English translation. Pages sort by their lowest matching slug. The response includes all visible translations. Add `&match=translations` to return only English translations.
+
+- Dotted filters, sorts and scopes share a join for each common path prefix. A slug and locale on the same path must match the same row. Filtering two different relationships to the same table keeps them separate.
+- A sort alone uses a left join so parents with no matching child remain visible. Missing related values sort last. Ascending uses MIN and descending uses MAX for each column independently. The parent primary key breaks ties.
+- Grouping by the relationship key before joining prevents multiple children or pivot rows from multiplying parent records or inflating paginator totals. The parent query selects its own columns. Joined fields are never automatically serialized.
+- Supported paths include belongsTo, hasOne, hasMany, belongsToMany, hasOneThrough, hasManyThrough, morphOne, morphMany and morphToMany. Epi uses Eloquent's key definitions, pivot joins, morph type constraints, relationship predicates and related model scopes.
+- Use ordinary relationships on the same database connection. Dynamic morphTo joins, one-of-many selectors, grouped or limited relationships and custom table aliases are outside the join contract. Use an application query for these. Relationship sorts need columns that support MIN/MAX on your database. Index relationship keys and check query plans for large tables.
+
+## Query reference
+
+Use the same query parameters for index and show. Only explicitly configured names are available.
+
+| Request example | Meaning |
+| --- | --- |
+| `filter[translations.slug]=home` | Exact match |
+| `filter[id][gte]=2&filter[id][lt]=10` | Range. Other comparisons include eq, ne, gt and lte |
+| `filter[id][in]=1,2` or `filter[id][]=1&filter[id][]=2` | Up to 100 values |
+| `filter[title][contains]=news` | SQL LIKE pattern with surrounding wildcards |
+| `filter[title][null]=false` | Non-null value |
+| `sort=-created_at,title` or `sort[title]=asc` | Multiple sort columns or legacy syntax |
+| `include=translations` or `with[]=translations` | Eager load. Allowlist full paths for nested includes |
+| `scope[published]=true` or `scopes[]=published` | Named Eloquent scope without arguments |
+| `scope[translations.language]=en` | Named scope on the joined relationship |
+| `count=translations&sort=-translations_count` | Count and sort. Sorting by an allowed aggregate alias requests it automatically |
+| `fields[pages]=title&fields[translations]=slug` | Narrow serialized attributes without dropping keys needed for hydration |
+| `page=2&per_page=10` | Length-aware paginator, default 25 and maximum 100 |
+| `skip=10&take=5` | Legacy offset window returning a data array without paginator metadata |
+
+Legacy comparisons recognize leading >=, <=, !=, <>, >, < and =. A leading or trailing percent sign selects LIKE. URL-encode special characters. Use explicit `[eq]` for literal strings with these prefixes. LIKE and contains retain SQL wildcard behavior. Scope arguments are comma-separated strings. Validate arguments inside the scope and expose only safe, read-only scopes.
+
+Optional controller properties can extend the example above. Configure only relationships, scopes and columns that actually exist on the model.
+
+```php
+protected array $with = ['author']; // always loaded
+protected array $scopes = ['published', 'translations.language'];
+protected array $aggregates = [
+    'sum' => ['orders.total'],
+    'avg' => ['reviews.rating'],
+    'exists' => ['subscription'],
+];
+protected array $fields = ['pages' => ['id', 'title'], 'translations' => ['slug']];
+protected int $perPage = 25;
+protected int $maxPerPage = 100;
+```
+
+Request aggregates using `?sum=orders.total&avg=reviews.rating&exists=subscription`. Aggregates use the direct relationship definition independently of the join filters. Fieldsets only narrow the default output. Keep sensitive attributes hidden on the models.
+
+## Standalone queries
+
+```php
+use Vespakoen\Epi\Epi;
+
+return Epi::for($request->user()->pages(), $request)
+    ->allowedFilters(['title', 'translations.locale'])
+    ->allowedSorts(['translations.slug', 'title'])
+    ->allowedIncludes(['translations'])
+    ->paginate();
+```
+
+Pass a model class, Eloquent builder or relationship. Use builder() for further customization or get() for a collection. Without skip/take, get() is unbounded. Standalone callers handle authorization. The controller applies policies and accepts only validated body fields for writes. Returning an empty rules array disables that write action.
+
+## Migration from Laravel 4
+
+Remove the old provider and aliases. Replace the old controller and validation properties with the example above. Update clients for the JSON data envelope and default pagination. The former adapter system, HTML helpers, Artisan generator, event hooks and configurable parameter names are not included. Use query(), epi() and serialize() for controller customization.
 
 ## Visibility and ownership
 

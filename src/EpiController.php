@@ -19,6 +19,14 @@ abstract class EpiController
     protected array $sorts = [];
     protected array $includes = [];
 
+    protected array $with = [];
+    protected array $scopes = [];
+    protected array $counts = [];
+    protected array $aggregates = [];
+    protected array $fields = [];
+    protected int $perPage = 25;
+    protected int $maxPerPage = 100;
+
     abstract protected function rules(Request $request, ?Model $record): array;
 
     protected function query(Request $request): Builder
@@ -31,12 +39,27 @@ abstract class EpiController
         return $record->toArray();
     }
 
+    protected function epi(Request $request): Epi
+    {
+        return Epi::for($this->query($request), $request)
+            ->allowedFilters($this->filters)
+            ->allowedSorts($this->sorts)
+            ->allowedIncludes($this->includes, $this->with)
+            ->allowedScopes($this->scopes)
+            ->allowedAggregates($this->aggregates + ['count' => $this->counts])
+            ->allowedFields($this->fields);
+    }
+
     public function index(Request $request): JsonResponse
     {
         Gate::authorize('viewAny', $this->model);
-        $query = $this->query($request);
-        $options = new IndexQuery($this->filters, $this->sorts, $this->includes);
-        $pages = $options->paginate($query, $request);
+        $epi = $this->epi($request);
+        if (array_intersect(['skip', 'take'], array_keys($request->query()))) {
+            $rows = $epi->get($this->maxPerPage);
+
+            return response()->json(['data' => $rows->map($this->serialize(...))]);
+        }
+        $pages = $epi->paginate($this->perPage, $this->maxPerPage);
 
         return response()->json($pages->through($this->serialize(...)));
     }
@@ -70,8 +93,8 @@ abstract class EpiController
 
     private function find(Request $request, string $id, string $ability): Model
     {
-        $query = $this->query($request);
-        $record = $query->where($query->getModel()->getRouteKeyName(), $id)->firstOrFail();
+        $query = $ability === 'view' ? $this->epi($request)->builder() : $this->query($request);
+        $record = $query->where($query->qualifyColumn($query->getModel()->getRouteKeyName()), $id)->firstOrFail();
         Gate::authorize($ability, $record);
 
         return $record;
