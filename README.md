@@ -1,143 +1,71 @@
-# Epi
+# Epi for Laravel 13
 
-[![Build Status](https://secure.travis-ci.org/vespakoen/epi.png?branch=master)](http://travis-ci.org/vespakoen/epi)
+This PHP 8.3+ rewrite of [Epi](https://github.com/vespakoen/epi) provides CRUD for one Eloquent model per controller. It keeps dotted equality filters. It replaces the Laravel 4 provider, manipulators and client-selected joins with controller configuration and Eloquent relationship queries. It is a new API and requires migration.
 
-Creating an API can be a tedious task, and if you need to filter your data in specific ways, things are bound to get nasty.
-Epi comes with a controller that handles your basic CRUD tasks for an Eloquent model, but the index / "read all" method it where Epi really shines.
+## Install locally
 
-Imagine that you have a `Page` model that has got a relationship with a `PageTranslation` model.
-Perhaps you would want to retrieve a page by it's slug that lives in the PageTranslation model.
-With Epi, it would be a simple as requesting the following URL: `api/pages?filter[translation.slug]=some-slug`.
+Extract the package to packages/epi in a Laravel 13 app. From the app root run
 
-## Installation
-To add Epi to your Laravel application, follow these steps:
-
-Add the following to your `composer.json` file:
-
-```json
-"vespakoen/epi" : "dev-master"
+```sh
+composer config repositories.epi path packages/epi
+composer require vespakoen/epi:@dev
 ```
 
-Then, run `composer update` or `composer install` if you have not already installed packages.
+No provider is needed. Given a Page model with a translations() relation and title in $fillable, create app/Http/Controllers/PageController.php.
 
-Add the line below to the `providers` array (at the end) in the `app/config/app.php` configuration file:
-
-```php
-'Vespakoen\Epi\EpiServiceProvider',
-```
-
-Optionally, if you don't want to add "use" statements to your controller, add the line below to the `aliases` array (at the end) in the `app/config/app.php` configuration file:
-
-```php
-'EpiController' => 'Vespakoen\Epi\Controllers\EpiController',
-```
-
-## Configuration
-You will want to run the following command to publish the config to your application, otherwise it will be overwritten when the package is updated.
-
-```shell
-php artisan config:publish vespakoen/epi
-```
-
-## Usage
-To build an Api using Epi we will need to create a controller that extends from the EpiController and is then registered with the router.
-First we need to create a controller, preferrably, this controller is seperated from the rest of your controllers by putting the controllers for the Api in a new folder.
-This folder could be `app/controllers/api` (make sure you add this path to the autoloader in `app/start/global.php` !) or `/src/Somevendor/SomePackage/Controllers/Api` depending on your situation.
-
-Here is an example:
 ```php
 <?php
 
-class ApiUsersController extends Controller {
+namespace App\Http\Controllers;
 
-	/**
-	 * Create a new ApiUsersController instance.
-	 *
-	 * @param  Illuminate\Database\Eloquent\Model  $model
-	 * @return void
-	 */
-	public function __construct(User $model)
-	{
-		// Epi will look for $this->model, so make sure it is set like this.
-		$this->model = $model;
-	}
+use App\Models\Page;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Vespakoen\Epi\EpiController;
 
-	/**
-	 * $eagerLoad Relations to eagerload by default
-	 *
-	 * @var array
-	 */
-	public $eagerLoad = array();
+final class PageController extends EpiController
+{
+    protected string $model = Page::class;
+    protected array $filters = ['title', 'translations.slug', 'translations.locale'];
+    protected array $sorts = ['title', 'created_at'];
+    protected array $includes = ['translations'];
 
-	/**
-	 * $indexRules Validation rules used when getting a list of resources
-	 *
-	 * @var array
-	 */
-	public $indexRules = array();
-
-	/**
-	 * $storeRules Validation rules used when storing a resource
-	 *
-	 * @var array
-	 */
-	public $storeRules = array(
-		'email' => 'required|email'
-	);
-
-	/**
-	 * $updateRules Validation rules used when updating a resource
-	 *
-	 * @var array
-	 */
-	public $updateRules = array(
-		'email' => 'required|email'
-	);
-
+    protected function rules(Request $request, ?Model $record): array
+    {
+        return ['title' => [$record ? 'sometimes' : 'required', 'string', 'max:150']];
+    }
 }
-
 ```
 
-Now we need to register this controller with the router, which is as easy as adding the following lines to your `app/routes.php` file.
+Register in routes/api.php with your application's authentication middleware. This example assumes API routing and Sanctum are installed.
+
 ```php
-Route::resource('api/users', 'ApiUsersController');
+use App\Http\Controllers\PageController;
+use Illuminate\Support\Facades\Route;
+
+Route::apiResource('pages', PageController::class)->middleware('auth:sanctum');
 ```
 
-Done!
+Define a PagePolicy with viewAny, view, create, update and delete. Missing grants deny access. Send Accept: application/json for JSON errors.
 
-## How does it work?
-Under the hood Epi works it's magic to make all the good stuff happen, I can imagine you got curious how it works,
-to understand this, let's first take a look at the objects that live in the Epi codebase.
+## Examples
 
-### Manipulators
-A manipulator is an object that modifies the query that will be made.
-Manipulators will also add and use aliases to avoid any conficts with self-referencing relationships.
-Epi comes with the following manipulators built-in.
+    GET /api/pages?filter[translations.slug]=home&filter[translations.locale]=en
+    GET /api/pages?include=translations&sort=-created_at,title&per_page=10&page=2
+    POST /api/pages                     {"title":"Home"}
+    GET /api/pages/1
+    PATCH /api/pages/1                  {"title":"Welcome"}
+    DELETE /api/pages/1
 
-##### Filter
-Calls `->where()` on the query and aliases tables
-##### Join
-Calls `->join()` on the query and aliases tables
-##### Limiter
-Calls `->take()` and optionally `->skip()` on the query and aliases tables
-##### Sorter
-Calls `->orderBy()` on the query and aliases tables
+- Filters use AND. Conditions on the same path must match one related row. Includes load all visible related rows, independent of filters.
+- Sorting uses local columns only. Prefix with - for descending. The primary key breaks ties. Pages default to 25 rows and allow 1–100. Invalid fields within filter, include or sort return 422. Unrelated query parameters are ignored.
+- Lists use Laravel's paginator JSON. Single records use a data envelope. Creation returns 201 and deletion returns 204. Single-record URLs use getRouteKeyName().
+- Writes use validated body fields and Eloquent mass assignment. Limit nested array keys in your rules. Return an empty rules array to disable a write action.
 
-### Extractors
-Extractors get all the input, and have to make sure to extract the correct manipulators from them.
-Epi comes with the following extractors built-in.
+## Visibility and ownership
 
-##### FilterExtractor
-...
-##### JoinExtractor
-...
-##### LimiterExtractor
-...
-##### SorterExtractor
-...
+The index checks viewAny once. Override query(Request $request): Builder to restrict rows for lists and individual lookups, for example by tenant. Set ownership on create in a model observer or override store. A query restriction alone cannot assign ownership. Use model visibility settings or override serialize(Model $record): array to restrict output. Only expose relationships safe to read or search. Included rows do not receive individual policy checks.
 
-### Relations
-Epi has it's own Relation object for every Laravel relation, these objects have a `->getJoins()` method that will returns Join manipulators that
-are needed for filtering or sorting on a related table.
+## Test
 
-More soon...
+From the package directory run composer install and composer test with PDO SQLite enabled. The integration suite boots Laravel with an in-memory database and test authorization callbacks. It does not use your app database.

@@ -1,29 +1,22 @@
 {
     "name": "vespakoen/epi",
-    "description": "",
+    "description": "Policy-aware Eloquent API controllers for Laravel 13",
+    "require": {
+        "php": "^8.3",
+        "laravel/framework": "^13.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Vespakoen\\Epi\\": "src/"
+        }
+    },
+    "scripts": {
+        "test": "@php tests/run.php"
+    },
     "authors": [
         {
             "name": "Koen Schmeets",
             "email": "hello@koenschmeets.nl"
         }
-    ],
-    "require": {
-        "php": ">=5.3.0",
-        "illuminate/support": "~4"
-    },
-    "require-dev": {
-        "phpunit/phpunit": "3.7.*",
-        "illuminate/container": "~4",
-        "illuminate/database": "~4",
-        "illuminate/config": "~4",
-        "illuminate/foundation": "~4",
-        "orchestra/testbench": "2.0.*",
-        "mockery/mockery": "dev-master@dev"
-    },
-    "autoload": {
-        "psr-0": {
-            "Vespakoen\\Epi": "src/"
-        }
-    },
-    "minimum-stability": "dev"
+    ]
 }

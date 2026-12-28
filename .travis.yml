@@ -1,12 +1,6 @@
 language: php
-
-php: 
-  - 5.3
-  - 5.4
-  - 5.5
-
-before_script:
-  - curl -s http://getcomposer.org/installer | php
-  - php composer.phar install --dev
-
-script: phpunit
+php:
+  - '8.3'
+  - '8.4'
+install: composer install --no-interaction --prefer-dist
+script: composer test
