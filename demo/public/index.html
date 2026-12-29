@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fieldbook · Epi demo</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <strong><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#204f40"/><path fill="#f3f5cb" d="M24 7C10 8 6 14 10 22L20 12 12 23Q24 24 24 7Z"/></svg> Fieldbook</strong>
+  <span class="badge">Epi demo</span>
+  <span id="identity"></span><button id="auth">Sign in</button>
+</div></header>
+<main class="wrap">
+  <section class="hero">
+    <svg viewBox="0 0 670 220" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+      <defs><linearGradient id="fade"><stop stop-color="#e6ebdb"/><stop offset="1" stop-color="#e6ebdb" stop-opacity="0"/></linearGradient></defs>
+      <circle cx="482" cy="93" r="52" fill="#edb571"/>
+      <path fill="#bacab4" d="M0 130Q60 60 160 108T350 104Q427 60 522 106T670 57V220H0Z"/>
+      <path fill="#8fac96" d="M0 123Q250 58 375 132C475 175 550 74 670 79V220H0Z"/>
+      <path fill="#578575" d="M0 192Q230 85 364 150C475 179 586 99 670 115V220H0Z"/>
+      <path fill="#cdded2" d="M110 154H592Q440 169 528 178T640 220H75Z"/>
+      <path fill="#366958" d="M0 150Q160 117 372 166Q230 170 412 196L534 220H0Z"/>
+      <path fill="#204f40" d="M360 220Q575 201 670 137V220Z"/>
+      <g fill="none" stroke="#264e40" stroke-width="2.6" stroke-linecap="round"><path d="M352 51q12 0 17 9 2-9 16-12m-75 29q8-1 13 6 3-8 12-10m58 0q8 1 11 7 3-6 10-7"/></g>
+      <path fill="url(#fade)" d="M0 0H280V220H0Z"/>
+    </svg>
+    <div><small>Nature journal</small><h1>Field notes</h1><p>Observations from the coast and countryside.</p></div>
+  </section>
+  <div class="toolbar">
+    <label class="search"><svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><input id="search" type="search" placeholder="Search titles" aria-label="Search titles"></label>
+    <select id="author" aria-label="Filter by author"><option value="">All authors</option><option>Ada</option><option>Leo</option></select>
+    <select id="sort" aria-label="Sort notes"><option value="-id">Newest first</option><option value="title">Title A–Z</option><option value="author.name">Author A–Z</option></select>
+    <button id="add" hidden>＋ New note</button>
+  </div>
+  <div id="status" role="status"></div>
+  <section id="notes" aria-label="Notes"></section>
+  <nav hidden><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></nav>
+  <footer><small>Live Epi query</small><code id="query"></code></footer>
+</main>
+<dialog id="login"><form>
+  <h2>Sign in</h2><p>Contributors manage their own notes. Editors manage every note.</p>
+  <label>Demo account<select name="email"><option value="contributor@example.test">Ada · Contributor</option><option value="editor@example.test">Leo · Editor</option></select></label>
+  <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
+  <p>Demo password <code>field-notes</code></p>
+  <output></output><div class="actions"><button type="button" class="cancel">Cancel</button><button>Sign in</button></div>
+</form></dialog>
+<dialog id="edit"><form>
+  <h2>New note</h2>
+  <label>Title<input name="title" maxlength="90" required></label>
+  <label>Observation<textarea name="body" rows="5" maxlength="1200" required></textarea></label>
+  <output></output><div class="actions"><button type="button" class="cancel">Cancel</button><button>Save note</button></div>
+</form></dialog>
+</body></html>

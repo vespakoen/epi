@@ -2,6 +2,10 @@
 
 This PHP 8.3+ rewrite of [Epi](https://github.com/vespakoen/epi) provides CRUD for one Eloquent model per controller. It keeps dotted equality filters. It infers SQL joins from allowlisted Eloquent paths. It is a new API and requires migration.
 
+## Try the client and demo
+
+The [TypeScript client](client) provides typed CRUD, query encoding and bearer authentication. Run [Fieldbook](demo) to try relationship queries in the browser, sign in with Sanctum, and see how a Laravel policy uses the original Authority rule engine to enforce ownership. Authentication stays in the host app. Keep public routes limited to index and show and apply `auth:sanctum` to protected routes. A public read policy must also accept a guest user.
+
 ## Install from GitHub
 
 For the development branch after merge, run these commands from your Laravel 13 application. Pin a commit or tagged version for production.

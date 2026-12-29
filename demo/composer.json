@@ -1,0 +1,27 @@
+{
+    "name": "vespakoen/epi-demo",
+    "type": "project",
+    "repositories": [
+        {"type": "path", "url": "..", "options": {"symlink": true, "versions": {"vespakoen/epi": "dev-main"}}},
+        {
+            "type": "package",
+            "package": {
+                "name": "vespakoen/authority-laravel",
+                "version": "dev-master",
+                "dist": {
+                    "type": "zip",
+                    "url": "https://api.github.com/repos/vespakoen/authority-laravel/zipball/ea8a9d48174cae4437220f0ea744de576ce55f02",
+                    "reference": "ea8a9d48174cae4437220f0ea744de576ce55f02"
+                },
+                "autoload": {"classmap": ["ability.php", "rule.php"]}
+            }
+        }
+    ],
+    "require": {
+        "vespakoen/epi": "dev-main",
+        "laravel/sanctum": "^4.0",
+        "vespakoen/authority-laravel": "dev-master",
+        "ext-pdo_sqlite": "*"
+    },
+    "autoload": {"psr-4": {"App\\": "app/"}}
+}

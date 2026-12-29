@@ -65,3 +65,31 @@ jobs:
           DB_DATABASE: epi_test
           DB_USERNAME: epi
           DB_PASSWORD: test
+
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_sqlite
+          coverage: none
+      - run: npm ci --prefix client
+      - run: npm test --prefix client
+      - run: composer install --working-dir=demo --no-interaction --prefer-dist --no-progress
+      - run: php demo/setup.php
+      - name: Test client, Sanctum and Authority together
+        working-directory: demo
+        run: |
+          php -S 127.0.0.1:8123 -t public public/index.php &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8123/api/notes > /dev/null
+          node integration.mjs
