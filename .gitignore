@@ -3,3 +3,10 @@
 composer.phar
 composer.lock
 .DS_Store
+
+/client/node_modules/
+/client/dist/
+/demo/vendor/
+/demo/bootstrap/cache/
+/demo/database/
+/demo/storage/
