@@ -1,5 +1,6 @@
 <?php
 
+use App\Note;
 use App\NoteController;
 use App\User;
 use Illuminate\Http\Request;
@@ -13,7 +14,11 @@ Route::post('login', function (Request $request) {
     $user = User::where('email', $credentials['email'])->first();
     abort_unless($user && Hash::check($credentials['password'], $user->password), 401, 'Invalid credentials.');
 
-    return ['user' => $user, 'token' => $user->createToken('demo')->plainTextToken];
+    return response()->json([
+        'user' => $user,
+        'token' => $user->createToken('demo')->plainTextToken,
+        'abilities' => ['create' => $user->can('create', Note::class)],
+    ])->header('Cache-Control', 'private, no-store');
 })->middleware('throttle:10,1');
 
 Route::middleware('auth:sanctum')->group(function () {

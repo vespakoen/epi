@@ -4,6 +4,7 @@ namespace App;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Vespakoen\Epi\EpiController;
 
 class NoteController extends EpiController
@@ -13,6 +14,17 @@ class NoteController extends EpiController
     protected array $sorts = ['title', 'id', 'author.name'];
     protected array $includes = ['author'];
     protected array $fields = ['notes' => ['id', 'title', 'body'], 'author' => ['name']];
+
+    protected function serialize(Model $record): array
+    {
+        return [
+            ...parent::serialize($record),
+            'abilities' => [
+                'update' => Gate::allows('update', $record),
+                'delete' => Gate::allows('delete', $record),
+            ],
+        ];
+    }
 
     protected function rules(Request $request, ?Model $record): array
     {

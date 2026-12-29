@@ -27,8 +27,12 @@ Run `node demo/integration.mjs` from the repository root in another terminal. It
 2. Epi calls Laravel Gate. The [policy](app/NotePolicy.php) uses nullable users for public reads and delegates write decisions to Authority. Unknown roles get no grant. Unauthorized writes return 401 without a valid token and 403 with insufficient privileges.
 3. [Note](app/Note.php) assigns ownership from the authenticated user. Clients cannot assign author_id. All notes here are public. For private records, also restrict the Epi controller's query by user or tenant. List authorization alone does not filter rows.
 
-## Using the original Authority engine
+## Authority and the client
 
-The [Laravel 3 bundle](https://github.com/vespakoen/authority-laravel/tree/ea8a9d48174cae4437220f0ea744de576ce55f02) predates Composer. The demo's composer.json pins that commit and classmaps only ability.php and rule.php. Laravel 13 replaces the old bundle initialization, auth facade and migrations. The policy sets up action aliases and allow rules for the current user, calls Ability::can with the model class and optional instance, and resets static state in finally.
+The demo pins [Authority PR #20](https://github.com/vespakoen/authority-laravel/pull/20) via Composer. The dependency is a development branch until a compatible release is tagged. Switch the demo to a merged reference or tag before removing that branch. For an existing checkout run `composer update vespakoen/authority-laravel` inside demo and rebuild the client. No database changes are needed.
 
-This example targets sequential PHP requests. Do not share that static rule engine across concurrent requests. For production workers, port the rules to request-local objects or native policies. Neither Authority nor Sanctum is required by Epi itself.
+[Application bootstrap](bootstrap/app.php) configures the scoped rule engine once per request. Each decision receives an explicit user. The [note policy](app/NotePolicy.php) checks class-level create access and instance-level update and delete access. A matching deny wins. No static reset or global current user is needed.
+
+The login response includes `abilities.create`. Every note contains `abilities.update` and `abilities.delete`, including on public reads. Sanctum recognizes an optional token on reads and requires a valid token on writes. Responses are private and non-cacheable. The [browser](public/app.js) uses the client's `can()` helper to show buttons, while Gate authorizes each write independently. Never trust a client-supplied ability or user ID.
+
+The demo illustrates bearer tokens for API consumers. For a first-party web SPA, use Sanctum's stateful cookie and CSRF flow. Neither Sanctum nor Authority is required by Epi itself.

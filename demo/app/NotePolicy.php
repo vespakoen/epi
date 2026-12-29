@@ -2,10 +2,12 @@
 
 namespace App;
 
-use Authority\Ability;
+use Vespakoen\Authority\Authority;
 
-class NotePolicy
+final class NotePolicy
 {
+    public function __construct(private readonly Authority $authority) {}
+
     public function viewAny(?User $user): bool
     {
         return true;
@@ -18,36 +20,16 @@ class NotePolicy
 
     public function create(User $user): bool
     {
-        return $this->allows($user, 'create');
+        return $this->authority->can($user, 'create', Note::class);
     }
 
     public function update(User $user, Note $note): bool
     {
-        return $this->allows($user, 'update', $note);
+        return $this->authority->can($user, 'update', $note);
     }
 
     public function delete(User $user, Note $note): bool
     {
-        return $this->allows($user, 'delete', $note);
-    }
-
-    private function allows(User $user, string $action, ?Note $note = null): bool
-    {
-        // The original engine holds static rules. Never share them between decisions.
-        Ability::reset();
-        try {
-            Ability::action_alias('manage', ['create', 'update', 'delete']);
-            Ability::action_alias('modify', ['update', 'delete']);
-            if ($user->role === 'editor') {
-                Ability::allow('manage', Note::class);
-            } elseif ($user->role === 'contributor') {
-                Ability::allow('create', Note::class);
-                Ability::allow('modify', Note::class, fn (Note $row) => $row->author_id === $user->id);
-            }
-
-            return Ability::can($action, Note::class, $note);
-        } finally {
-            Ability::reset();
-        }
+        return $this->authority->can($user, 'delete', $note);
     }
 }

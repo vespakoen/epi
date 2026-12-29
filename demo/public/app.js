@@ -1,8 +1,9 @@
-import { Epi, encodeQuery } from '/client.js';
+import { Epi, can, encodeQuery } from '/client.js';
 
 const $ = selector => document.querySelector(selector);
 let token, user, selected, pending, page = 1;
-const notes = new Epi('/api', {token: () => token}).resource('notes');
+const api = new Epi('/api', {token: () => token});
+const notes = api.resource('notes');
 
 function element(tag, text) {
   const node = document.createElement(tag);
@@ -18,9 +19,12 @@ function card(note) {
   row.append(badge, note.author.name, element('time', new Date(note.created_at).toLocaleDateString('en-GB', {
     day: 'numeric', month: 'short',
   })));
-  if (user && (user.id === note.author_id || user.role === 'editor')) {
+  if (can(note, 'update')) {
     const edit = element('button', 'Edit');
     edit.onclick = () => openEditor(note);
+    row.append(edit);
+  }
+  if (can(note, 'delete')) {
     const remove = element('button', 'Delete');
     remove.onclick = async () => {
       if (!confirm('Delete “' + note.title + '”?')) return;
@@ -31,7 +35,7 @@ function card(note) {
         report(error);
       }
     };
-    row.append(edit, remove);
+    row.append(remove);
   }
   article.append(row, element('h2', note.title), element('p', note.body));
   return article;
@@ -42,7 +46,7 @@ function session(auth) {
   user = auth?.user;
   $('#auth').textContent = user ? 'Sign out' : 'Sign in';
   $('#identity').textContent = user ? user.name + ' · ' + user.role : '';
-  $('#add').hidden = !user;
+  $('#add').hidden = !can(auth, 'create');
   $('#notes').replaceChildren();
 }
 
@@ -96,20 +100,10 @@ function openEditor(note) {
   $('#edit').showModal();
 }
 
-async function auth(path, data) {
-  const headers = {Accept: 'application/json', 'Content-Type': 'application/json'};
-  if (token) headers.Authorization = 'Bearer ' + token;
-  const response = await fetch('/api/' + path, {method: 'POST', headers, body: JSON.stringify(data)});
-  if (response.status === 204 || (response.status === 401 && path === 'logout')) return;
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.message);
-  return result;
-}
-
 $('#auth').onclick = async () => {
   if (!user) return $('#login').showModal();
   try {
-    await auth('logout');
+    await api.logout();
     session();
     await refresh();
   } catch (error) { report(error); }
@@ -125,7 +119,7 @@ for (const dialog of document.querySelectorAll('dialog')) {
     try {
       const data = Object.fromEntries(new FormData(form));
       if (dialog.id === 'login') {
-        session(await auth('login', data));
+        session(await api.login(data));
         form.reset();
       } else if (selected) {
         await notes.update(selected, data);
@@ -139,7 +133,7 @@ for (const dialog of document.querySelectorAll('dialog')) {
       page = 1;
       await refresh();
     } catch (error) {
-      if (error.status === 401) report(error);
+      if (error.status === 401 && dialog.id !== 'login') report(error);
       else form.querySelector('output').textContent = error.message;
     } finally { button.disabled = false; }
   };

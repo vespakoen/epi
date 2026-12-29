@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Epi, EpiError, encodeQuery } from '../dist/index.js';
+import { Epi, EpiError, encodeQuery, can } from '../dist/index.js';
 
 test('preserves literal filters and encodes nested Epi options', () => {
   const params = new URLSearchParams(encodeQuery({
@@ -21,4 +21,27 @@ test('preserves literal filters and encodes nested Epi options', () => {
 test('handles errors from non-JSON upstreams', async () => {
   const api = new Epi('/api', {fetch: async () => new Response('offline', {status: 503})});
   await assert.rejects(api.resource('notes').list(), e => e instanceof EpiError && e.status === 503);
+});
+
+test('abilities require explicit grants', () => {
+  assert.equal(can(null, 'create'), false);
+  assert.equal(can({}, 'update'), false);
+  assert.equal(can({abilities: {delete: 'false'}}, 'delete'), false);
+  assert.equal(can({abilities: {update: true}}, 'update'), true);
+});
+
+test('auth helpers use configurable routes and the current bearer token', async () => {
+  let token;
+  const api = new Epi('/api', { token: () => token, fetch: async (url, init) => {
+    assert.equal(init.method, 'POST');
+    if (url === '/api/auth/login') {
+      assert.equal(init.headers.has('Authorization'), false);
+      return Response.json({user: {id: 5}, token: 'example'});
+    }
+    assert.equal(url, '/api/auth/logout');
+    assert.equal(init.headers.get('Authorization'), 'Bearer example');
+    return new Response(null, {status: 204});
+  }});
+  token = (await api.login({email: 'tester@example.test'}, 'auth/login')).token;
+  await api.logout('auth/logout');
 });

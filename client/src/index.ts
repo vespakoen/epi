@@ -75,11 +75,36 @@ function segment(value: Id): string {
   return encodeURIComponent(String(value));
 }
 
+/** Presentation hints from the server. Missing permissions always default to false. */
+export type Abilities<Action extends string = string> = Partial<Record<Action, boolean>>;
+
+export interface LoginResult<User, Action extends string = string> {
+  user: User;
+  token: string;
+  abilities?: Abilities<Action>;
+}
+
+export function can<Action extends string>(
+  subject: {abilities?: Abilities<Action>} | null | undefined, action: NoInfer<Action>,
+): boolean {
+  return subject?.abilities?.[action] === true;
+}
+
 export class Epi {
   constructor(private base: string, private options: {
     token?: () => string | undefined;
     fetch?: typeof fetch;
   } = {}) {}
+
+  login<User, Action extends string = string>(
+    credentials: Record<string, unknown>, path = 'login',
+  ): Promise<LoginResult<User, Action>> {
+    return this.request('POST', path.split('/').map(segment).join('/'), credentials);
+  }
+
+  logout(path = 'logout'): Promise<void> {
+    return this.request('POST', path.split('/').map(segment).join('/'));
+  }
 
   resource<T, Create = Partial<T>, Update = Partial<Create>>(name: string) {
     const path = name.split('/').map(segment).join('/');

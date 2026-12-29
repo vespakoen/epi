@@ -6,7 +6,7 @@
   "exports": {".": {"types": "./dist/index.d.ts", "import": "./dist/index.js"}},
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test test/*.mjs"
+    "test": "npm run build && tsc --strict --module NodeNext --target ES2022 --noEmit test/types.ts && node --test test/*.mjs"
   },
   "devDependencies": {"typescript": "5.9.3"}
 }

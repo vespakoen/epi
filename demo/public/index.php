@@ -20,4 +20,9 @@ if (PHP_SAPI === 'cli-server') {
 }
 
 $app = require __DIR__.'/../bootstrap/app.php';
-$app->handleRequest(Request::capture());
+$kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
+$request = Request::capture();
+$response = $kernel->handle($request);
+$response->headers->set('Cache-Control', 'private, no-store');
+$response->send();
+$kernel->terminate($request, $response);
